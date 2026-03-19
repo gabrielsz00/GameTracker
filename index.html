@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --accent: #c8f135;
+    --accent2: #7c3aed;
+    --text: #f0f0f5;
+    --muted: #6b6b80;
+    --danger: #ff4757;
+    --warn: #ffa502;
+    --success: #2ed573;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(200,241,53,0.4);
+  }
+
+  .logo span { color: var(--muted); }
+
+  .header-right { display: flex; align-items: center; gap: 1rem; }
+
+  #auth-btn {
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    padding: 0.5rem 1.2rem;
+    border-radius: 6px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  #auth-btn:hover { background: #d4f54a; transform: translateY(-1px); }
+
+  .user-info {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .user-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+  }
+
+  /* MAIN */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .stat-card:nth-child(2)::before { background: var(--accent2); }
+  .stat-card:nth-child(3)::before { background: var(--warn); }
+  .stat-card:nth-child(4)::before { background: var(--success); }
+
+  .stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 0.4rem; }
+  .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 1px; }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-wrap {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+  }
+
+  .search-wrap input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.65rem 1rem 0.65rem 2.5rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap::before {
+    content: '🔍';
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.85rem;
+  }
+
+  .filter-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .add-btn {
+    background: var(--accent);
+    border: none;
+    color: #0a0a0f;
+    padding: 0.65rem 1.25rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .add-btn:hover { background: #d4f54a; transform: translateY(-1px); }
+
+  .view-toggle {
+    display: flex;
+    gap: 0.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.25rem;
+  }
+
+  .view-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 0.35rem 0.6rem;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1rem;
+    transition: all 0.15s;
+  }
+
+  .view-btn.active { background: var(--surface2); color: var(--accent); }
+
+  /* GRID VIEW */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    group: true;
+  }
+
+  .game-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 8px 30px rgba(200,241,53,0.1);
+  }
+
+  .game-cover {
+    width: 100%;
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    background: var(--surface2);
+    display: block;
+  }
+
+  .game-cover-placeholder {
+    width: 100%;
+    aspect-ratio: 3/4;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+  }
+
+  .game-info {
+    padding: 0.75rem;
+  }
+
+  .game-title {
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-bottom: 0.4rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .game-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .game-platform {
+    font-size: 0.72rem;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .game-score {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+
+  .status-badge {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0.2rem 0.45rem;
+    border-radius: 4px;
+  }
+
+  .status-zerado { background: rgba(200,241,53,0.2); color: var(--accent); }
+  .status-jogando { background: rgba(124,58,237,0.2); color: #a78bfa; }
+  .status-fila { background: rgba(255,165,2,0.15); color: var(--warn); }
+  .status-dropado { background: rgba(255,71,87,0.15); color: var(--danger); }
+
+  /* LIST VIEW */
+  .games-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .game-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    display: grid;
+    grid-template-columns: 48px 1fr 100px 90px 90px 90px 90px 90px 80px 100px 32px;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.85rem;
+  }
+
+  .game-row:hover { border-color: var(--accent); background: var(--surface2); }
+
+  .game-row-cover {
+    width: 40px; height: 56px;
+    object-fit: cover;
+    border-radius: 5px;
+    background: var(--surface2);
+  }
+
+  .game-row-cover-placeholder {
+    width: 40px; height: 56px;
+    border-radius: 5px;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+  }
+
+  .list-header {
+    padding: 0.5rem 1rem;
+    display: grid;
+    grid-template-columns: 48px 1fr 100px 90px 90px 90px 90px 90px 80px 100px 32px;
+    gap: 0.75rem;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  .score-mini {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+
+  .score-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .score-col span:first-child {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    color: var(--text);
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    overflow-y: auto;
+    transform: translateY(20px);
+    transition: transform 0.2s;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 2px;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.4rem;
+    cursor: pointer;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+
+  .modal-close:hover { color: var(--text); }
+
+  .modal-body { padding: 1.5rem; }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  input, select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+  select option { background: var(--surface2); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .scores-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.75rem;
+    grid-column: 1 / -1;
+  }
+
+  .score-input-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .score-input-wrap label { text-align: center; font-size: 0.65rem; }
+
+  .score-input-wrap input {
+    text-align: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    padding: 0.5rem;
+  }
+
+  .media-preview {
+    width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border-radius: 8px;
+    margin-top: 0.5rem;
+    background: var(--surface2);
+  }
+
+  .avg-display {
+    grid-column: 1 / -1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .avg-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .avg-value { font-family: 'Bebas Neue', sans-serif; font-size: 2.5rem; color: var(--accent); }
+
+  .modal-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .btn-delete {
+    background: none;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-delete:hover { background: rgba(255,71,87,0.1); }
+
+  .btn-save {
+    background: var(--accent);
+    border: none;
+    color: #0a0a0f;
+    padding: 0.6rem 1.5rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-save:hover { background: #d4f54a; }
+
+  .btn-cancel {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  /* LOADING */
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem;
+    gap: 1rem;
+    color: var(--muted);
+  }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty {
+    text-align: center;
+    padding: 4rem;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1.25rem;
+    font-size: 0.875rem;
+    z-index: 999;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s;
+    max-width: 320px;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--success); color: var(--success); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* COVER SEARCH */
+  .cover-search-results {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .cover-option {
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+  }
+
+  .cover-option:hover, .cover-option.selected { border-color: var(--accent); }
+
+  @media (max-width: 768px) {
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .scores-grid { grid-template-columns: repeat(3, 1fr); }
+    .game-row { grid-template-columns: 48px 1fr 80px 70px; }
+    .list-header { grid-template-columns: 48px 1fr 80px 70px; }
+    header { padding: 0 1rem; }
+    main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">GAME<span>LOG</span></div>
+  <div class="header-right">
+    <div class="user-info" id="user-info" style="display:none">
+      <img class="user-avatar" id="user-avatar" src="" alt="">
+      <span id="user-name"></span>
+    </div>
+    <button id="auth-btn" onclick="handleAuth()">Entrar com Google</button>
+  </div>
+</header>
+
+<main>
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">Total de Jogos</div>
+      <div class="stat-value" id="stat-total">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Zerados</div>
+      <div class="stat-value" id="stat-zerado">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Jogando Agora</div>
+      <div class="stat-value" id="stat-jogando">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Média Geral</div>
+      <div class="stat-value" id="stat-media">—</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <input type="text" id="search" placeholder="Buscar jogo..." oninput="renderGames()">
+    </div>
+    <button class="filter-btn active" onclick="setFilter('todos', this)">Todos</button>
+    <button class="filter-btn" onclick="setFilter('Zerado', this)">Zerados</button>
+    <button class="filter-btn" onclick="setFilter('Jogando', this)">Jogando</button>
+    <button class="filter-btn" onclick="setFilter('Na fila', this)">Na fila</button>
+    <div class="view-toggle">
+      <button class="view-btn active" id="grid-btn" onclick="setView('grid')" title="Grid">⊞</button>
+      <button class="view-btn" id="list-btn" onclick="setView('list')" title="Lista">☰</button>
+    </div>
+    <button class="add-btn" onclick="openModal()">+ Adicionar</button>
+  </div>
+
+  <div id="games-container"></div>
+</main>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">NOVO JOGO</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+
+        <div class="form-group full">
+          <label>Nome do Jogo</label>
+          <input type="text" id="f-jogo" placeholder="Ex: The Last of Us Part II" oninput="searchCover()">
+        </div>
+
+        <div class="form-group">
+          <label>Plataforma</label>
+          <select id="f-plataforma">
+            <option value="">Selecionar...</option>
+            <option>PS5</option><option>PS4</option><option>PS3</option>
+            <option>Xbox Series</option><option>Xbox One</option>
+            <option>Nintendo Switch</option>
+            <option>PC</option><option>Mobile</option>
+            <option>PS Vita</option><option>3DS</option>
+            <option>Outro</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Status</label>
+          <select id="f-status">
+            <option value="Zerado">Zerado</option>
+            <option value="Jogando">Jogando</option>
+            <option value="Na fila">Na fila</option>
+            <option value="Dropado">Dropado</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Ano de Lançamento</label>
+          <input type="number" id="f-ano" placeholder="2024" min="1970" max="2030">
+        </div>
+
+        <div class="form-group">
+          <label>Data que Zerou</label>
+          <input type="date" id="f-data">
+        </div>
+
+        <div class="form-group full">
+          <label>URL da Capa (ou busque abaixo)</label>
+          <input type="text" id="f-foto" placeholder="https://..." oninput="updateCoverPreview()">
+          <div id="cover-results" class="cover-search-results"></div>
+          <img id="cover-preview" class="media-preview" src="" alt="" style="display:none">
+        </div>
+
+        <div class="scores-grid">
+          <div class="score-input-wrap">
+            <label>História</label>
+            <input type="number" id="f-historia" min="0" max="10" step="0.1" placeholder="—" oninput="calcAvg()">
+          </div>
+          <div class="score-input-wrap">
+            <label>Jogabilidade</label>
+            <input type="number" id="f-jogabilidade" min="0" max="10" step="0.1" placeholder="—" oninput="calcAvg()">
+          </div>
+          <div class="score-input-wrap">
+            <label>Imersão</label>
+            <input type="number" id="f-imersao" min="0" max="10" step="0.1" placeholder="—" oninput="calcAvg()">
+          </div>
+          <div class="score-input-wrap">
+            <label>Impacto</label>
+            <input type="number" id="f-impacto" min="0" max="10" step="0.1" placeholder="—" oninput="calcAvg()">
+          </div>
+          <div class="score-input-wrap">
+            <label>Gostei</label>
+            <input type="number" id="f-gostei" min="0" max="10" step="0.1" placeholder="—" oninput="calcAvg()">
+          </div>
+        </div>
+
+        <div class="avg-display">
+          <div class="avg-label">Média Final</div>
+          <div class="avg-value" id="avg-display">—</div>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-delete" id="btn-delete" onclick="deleteGame()" style="display:none">🗑 Excluir</button>
+      <div style="display:flex; gap:0.75rem; margin-left:auto">
+        <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+        <button class="btn-save" onclick="saveGame()">💾 Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CLIENT_ID = '490303817682-8l7h2ct07s8chdc6abcke02mr98fmmjt.apps.googleusercontent.com';
+const SHEET_ID = '1qndzsB-XOEJUHdHLTh6NelneoD33079sTCyfqt-XHm0';
+const SHEET_NAME = 'Jogos';
+const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
+
+let tokenClient;
+let accessToken = null;
+let games = [];
+let editingRow = null;
+let currentFilter = 'todos';
+let currentView = 'grid';
+let coverSearchTimeout;
+
+// ─── AUTH ─────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: () => {} });
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) { showToast('Erro ao autenticar', 'error'); return; }
+      accessToken = resp.access_token;
+      document.getElementById('auth-btn').textContent = '🔄 Sincronizar';
+      fetchUserInfo();
+      loadGames();
+    }
+  });
+  renderGames();
+});
+
+function handleAuth() {
+  if (!accessToken) {
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  } else {
+    loadGames();
+    showToast('Sincronizando...', 'success');
+  }
+}
+
+async function fetchUserInfo() {
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    const info = await res.json();
+    document.getElementById('user-name').textContent = info.given_name || info.name;
+    const av = document.getElementById('user-avatar');
+    av.src = info.picture || '';
+    av.onerror = () => av.style.display = 'none';
+    document.getElementById('user-info').style.display = 'flex';
+    document.getElementById('auth-btn').textContent = 'Sincronizar';
+  } catch(e) {}
+}
+
+// ─── SHEETS ───────────────────────────────────────────────────
+async function loadGames() {
+  if (!accessToken) return;
+  document.getElementById('games-container').innerHTML = '<div class="loading"><div class="spinner"></div> Carregando jogos...</div>';
+  try {
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    const data = await res.json();
+    const rows = data.values || [];
+    if (rows.length <= 1) { games = []; renderGames(); return; }
+    games = rows.slice(1).map((r, i) => ({
+      _row: i + 2,
+      foto: r[0] || '',
+      jogo: r[1] || '',
+      historia: r[2] || '',
+      jogabilidade: r[3] || '',
+      imersao: r[4] || '',
+      impacto: r[5] || '',
+      gostei: r[6] || '',
+      media: r[7] || '',
+      plataforma: r[8] || '',
+      ano: r[9] || '',
+      data: r[10] || '',
+      status: r[11] || 'Zerado',
+    }));
+    renderGames();
+    updateStats();
+    showToast('Jogos carregados!', 'success');
+  } catch(e) {
+    showToast('Erro ao carregar planilha', 'error');
+    renderGames();
+  }
+}
+
+async function saveToSheet(gameData, rowIndex) {
+  if (!accessToken) { showToast('Faça login primeiro!', 'error'); return false; }
+  const values = [[
+    gameData.foto, gameData.jogo, gameData.historia, gameData.jogabilidade,
+    gameData.imersao, gameData.impacto, gameData.gostei, gameData.media,
+    gameData.plataforma, gameData.ano, gameData.data, gameData.status
+  ]];
+
+  try {
+    if (rowIndex) {
+      await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}!A${rowIndex}:L${rowIndex}?valueInputOption=RAW`,
+        { method: 'PUT', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values }) }
+      );
+    } else {
+      // Ensure header row
+      await ensureHeader();
+      await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}!A:L:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values }) }
+      );
+    }
+    return true;
+  } catch(e) {
+    showToast('Erro ao salvar na planilha', 'error');
+    return false;
+  }
+}
+
+async function ensureHeader() {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}!A1:L1`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  const data = await res.json();
+  if (!data.values || !data.values[0]) {
+    const header = [['Foto','Jogo','História','Jogabilidade','Imersão','Impacto','Gostei de jogar','Média','Plataforma','Ano','Data','Status']];
+    await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}!A1:L1?valueInputOption=RAW`,
+      { method: 'PUT', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: header }) }
+    );
+  }
+}
+
+async function deleteFromSheet(rowIndex) {
+  if (!accessToken) return;
+  const sheetInfoRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  const sheetInfo = await sheetInfoRes.json();
+  const sheet = sheetInfo.sheets.find(s => s.properties.title === SHEET_NAME);
+  const sheetId = sheet?.properties?.sheetId ?? 0;
+
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`,
+    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{
+        deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: rowIndex - 1, endIndex: rowIndex } }
+      }]})
+    }
+  );
+}
+
+// ─── COVER SEARCH ─────────────────────────────────────────────
+function searchCover() {
+  clearTimeout(coverSearchTimeout);
+  const q = document.getElementById('f-jogo').value.trim();
+  if (q.length < 3) { document.getElementById('cover-results').innerHTML = ''; return; }
+  coverSearchTimeout = setTimeout(async () => {
+    try {
+      const res = await fetch(`https://api.rawg.io/api/games?key=&search=${encodeURIComponent(q)}&page_size=4`);
+      const data = await res.json();
+      const results = document.getElementById('cover-results');
+      if (!data.results) { results.innerHTML = ''; return; }
+      results.innerHTML = data.results.filter(g => g.background_image).map(g =>
+        `<img class="cover-option" src="${g.background_image}" title="${g.name}"
+          onclick="selectCover('${g.background_image.replace(/'/g,"\\'")}', this)">`
+      ).join('');
+    } catch(e) {}
+  }, 600);
+}
+
+function selectCover(url, el) {
+  document.querySelectorAll('.cover-option').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('f-foto').value = url;
+  updateCoverPreview();
+}
+
+function updateCoverPreview() {
+  const url = document.getElementById('f-foto').value.trim();
+  const preview = document.getElementById('cover-preview');
+  if (url) {
+    preview.src = url;
+    preview.style.display = 'block';
+    preview.onerror = () => { preview.style.display = 'none'; };
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+// ─── SCORING ─────────────────────────────────────────────────
+function calcAvg() {
+  const ids = ['f-historia','f-jogabilidade','f-imersao','f-impacto','f-gostei'];
+  const vals = ids.map(id => parseFloat(document.getElementById(id).value)).filter(v => !isNaN(v));
+  const display = document.getElementById('avg-display');
+  if (vals.length === 0) { display.textContent = '—'; return null; }
+  const avg = (vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(2);
+  display.textContent = avg;
+  const n = parseFloat(avg);
+  display.style.color = n >= 8 ? 'var(--accent)' : n >= 6 ? 'var(--warn)' : 'var(--danger)';
+  return avg;
+}
+
+// ─── MODAL ────────────────────────────────────────────────────
+function openModal(game) {
+  editingRow = game ? game._row : null;
+  document.getElementById('modal-title').textContent = game ? 'EDITAR JOGO' : 'NOVO JOGO';
+  document.getElementById('btn-delete').style.display = game ? 'block' : 'none';
+
+  const fields = { 'f-jogo':'jogo','f-plataforma':'plataforma','f-status':'status',
+    'f-ano':'ano','f-data':'data','f-foto':'foto',
+    'f-historia':'historia','f-jogabilidade':'jogabilidade',
+    'f-imersao':'imersao','f-impacto':'impacto','f-gostei':'gostei' };
+
+  Object.entries(fields).forEach(([fid, key]) => {
+    document.getElementById(fid).value = game ? (game[key] || '') : '';
+  });
+
+  document.getElementById('cover-results').innerHTML = '';
+  updateCoverPreview();
+  calcAvg();
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  editingRow = null;
+}
+
+function closeModalOnOverlay(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+async function saveGame() {
+  const jogo = document.getElementById('f-jogo').value.trim();
+  if (!jogo) { showToast('Digite o nome do jogo', 'error'); return; }
+
+  const avg = calcAvg();
+  const gameData = {
+    foto: document.getElementById('f-foto').value.trim(),
+    jogo,
+    historia: document.getElementById('f-historia').value,
+    jogabilidade: document.getElementById('f-jogabilidade').value,
+    imersao: document.getElementById('f-imersao').value,
+    impacto: document.getElementById('f-impacto').value,
+    gostei: document.getElementById('f-gostei').value,
+    media: avg || '',
+    plataforma: document.getElementById('f-plataforma').value,
+    ano: document.getElementById('f-ano').value,
+    data: document.getElementById('f-data').value,
+    status: document.getElementById('f-status').value,
+  };
+
+  const btn = document.querySelector('.btn-save');
+  btn.textContent = '⏳ Salvando...'; btn.disabled = true;
+
+  if (accessToken) {
+    const ok = await saveToSheet(gameData, editingRow);
+    btn.textContent = '💾 Salvar'; btn.disabled = false;
+    if (!ok) return;
+    await loadGames();
+  } else {
+    if (editingRow) {
+      const idx = games.findIndex(g => g._row === editingRow);
+      if (idx !== -1) games[idx] = { ...gameData, _row: editingRow };
+    } else {
+      games.push({ ...gameData, _row: Date.now() });
+    }
+    renderGames(); updateStats();
+    btn.textContent = '💾 Salvar'; btn.disabled = false;
+    showToast('Salvo localmente (faça login para sincronizar)', 'success');
+  }
+
+  closeModal();
+  showToast('Jogo salvo!', 'success');
+}
+
+async function deleteGame() {
+  if (!confirm('Excluir este jogo?')) return;
+  if (accessToken && editingRow) {
+    await deleteFromSheet(editingRow);
+    await loadGames();
+  } else {
+    games = games.filter(g => g._row !== editingRow);
+    renderGames(); updateStats();
+  }
+  closeModal();
+  showToast('Jogo excluído', 'success');
+}
+
+// ─── RENDER ───────────────────────────────────────────────────
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGames();
+}
+
+function setView(view) {
+  currentView = view;
+  document.getElementById('grid-btn').classList.toggle('active', view === 'grid');
+  document.getElementById('list-btn').classList.toggle('active', view === 'list');
+  renderGames();
+}
+
+function getFilteredGames() {
+  const q = document.getElementById('search').value.toLowerCase();
+  return games.filter(g => {
+    const matchFilter = currentFilter === 'todos' || g.status === currentFilter;
+    const matchSearch = !q || g.jogo.toLowerCase().includes(q) || g.plataforma.toLowerCase().includes(q);
+    return matchFilter && matchSearch;
+  });
+}
+
+function statusClass(s) {
+  if (s === 'Zerado') return 'status-zerado';
+  if (s === 'Jogando') return 'status-jogando';
+  if (s === 'Na fila') return 'status-fila';
+  return 'status-dropado';
+}
+
+function renderGames() {
+  const container = document.getElementById('games-container');
+  const filtered = getFilteredGames();
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">🎮</div><p>${games.length === 0 ? 'Nenhum jogo cadastrado. Clique em "+ Adicionar" para começar!' : 'Nenhum jogo encontrado com esse filtro.'}</p></div>`;
+    return;
+  }
+
+  if (currentView === 'grid') {
+    container.innerHTML = `<div class="games-grid">${filtered.map(g => `
+      <div class="game-card" onclick="openModal(${JSON.stringify(g).replace(/"/g,'&quot;')})">
+        <span class="status-badge ${statusClass(g.status)}">${g.status}</span>
+        ${g.foto ? `<img class="game-cover" src="${g.foto}" alt="${g.jogo}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div class="game-cover-placeholder" style="display:none">🎮</div>` 
+          : `<div class="game-cover-placeholder">🎮</div>`}
+        <div class="game-info">
+          <div class="game-title">${g.jogo}</div>
+          <div class="game-meta">
+            <span class="game-platform">${g.plataforma || '—'}</span>
+            <span class="game-score">${g.media || '—'}</span>
+          </div>
+        </div>
+      </div>`).join('')}</div>`;
+  } else {
+    container.innerHTML = `
+      <div class="list-header">
+        <div></div><div>Jogo</div><div>Plataforma</div>
+        <div>História</div><div>Jogab.</div><div>Imersão</div>
+        <div>Impacto</div><div>Gostei</div><div>Média</div>
+        <div>Data</div><div></div>
+      </div>
+      <div class="games-list">${filtered.map(g => `
+        <div class="game-row" onclick="openModal(${JSON.stringify(g).replace(/"/g,'&quot;')})">
+          ${g.foto ? `<img class="game-row-cover" src="${g.foto}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+            <div class="game-row-cover-placeholder" style="display:none">🎮</div>`
+            : `<div class="game-row-cover-placeholder">🎮</div>`}
+          <div>
+            <div style="font-weight:600;font-size:0.9rem">${g.jogo}</div>
+            <div><span class="status-badge ${statusClass(g.status)}" style="position:static;display:inline-block;margin-top:3px">${g.status}</span></div>
+          </div>
+          <span class="game-platform" style="font-size:0.75rem">${g.plataforma || '—'}</span>
+          <div class="score-col"><span>${g.historia || '—'}</span></div>
+          <div class="score-col"><span>${g.jogabilidade || '—'}</span></div>
+          <div class="score-col"><span>${g.imersao || '—'}</span></div>
+          <div class="score-col"><span>${g.impacto || '—'}</span></div>
+          <div class="score-col"><span>${g.gostei || '—'}</span></div>
+          <span class="score-mini">${g.media || '—'}</span>
+          <span style="color:var(--muted);font-size:0.8rem">${g.data || '—'}</span>
+          <span>✏️</span>
+        </div>`).join('')}</div>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = games.length;
+  document.getElementById('stat-zerado').textContent = games.filter(g => g.status === 'Zerado').length;
+  document.getElementById('stat-jogando').textContent = games.filter(g => g.status === 'Jogando').length;
+  const medias = games.map(g => parseFloat(g.media)).filter(n => !isNaN(n));
+  document.getElementById('stat-media').textContent = medias.length
+    ? (medias.reduce((a,b)=>a+b,0)/medias.length).toFixed(1) : '—';
+}
+
+// ─── TOAST ────────────────────────────────────────────────────
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
